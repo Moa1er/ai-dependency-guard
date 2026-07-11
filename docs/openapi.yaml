@@ -1,0 +1,598 @@
+openapi: 3.0.3
+info:
+  title: "ai dependency guard api"
+  description: "the secure preflight checkpoint to check dependency risks before installation. supports npm, pypi (pip), cargo, nuget, maven, and go."
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000
+    description: "local development server"
+paths:
+  /v1/check:
+    post:
+      summary: "evaluate installation risks for a package version"
+      description: "checks typosquatting, yanked releases, deprecation, licenses, and vulnerabilities."
+      operationId: checkPackage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckRequest'
+      responses:
+        '200':
+          description: "successful risk check evaluation"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckResponse'
+        '400':
+          description: "unsupported ecosystem or invalid package request"
+        '422':
+          description: "validation error on request parameters"
+
+  /v1/check/batch:
+    post:
+      summary: "run risk checks on multiple packages in parallel"
+      description: "batch evaluate multiple package checks concurrently under a shared policy."
+      operationId: checkPackageBatch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchCheckRequest'
+      responses:
+        '200':
+          description: "successful batch risk check evaluations"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchCheckResponse'
+        '422':
+          description: "validation error"
+
+  /v1/packages/{ecosystem}/{package_name}:
+    get:
+      summary: "retrieve package metadata"
+      description: "gets author, description, license, homepages, and latest version information."
+      operationId: getPackageMetadata
+      parameters:
+        - name: ecosystem
+          in: path
+          required: true
+          schema:
+            type: string
+          description: "package manager ecosystem (e.g., npm, pypi, cargo, nuget, maven, go)"
+        - name: package_name
+          in: path
+          required: true
+          schema:
+            type: string
+          description: "package coordinate name"
+      responses:
+        '200':
+          description: "successful metadata retrieval"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageMetadata'
+        '404':
+          description: "package not found"
+
+  /v1/packages/{ecosystem}/{package_name}/versions:
+    get:
+      summary: "list all released versions"
+      description: "gets full version release history and release statuses."
+      operationId: getPackageVersions
+      parameters:
+        - name: ecosystem
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: package_name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: "successful version list retrieval"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageVersionsResponse'
+        '404':
+          description: "package not found"
+
+  /v1/packages/{ecosystem}/{package_name}/{version}/vulnerabilities:
+    get:
+      summary: "get known vulnerabilities"
+      description: "fetches raw osv database vulnerabilities for a specific package version."
+      operationId: getPackageVulnerabilities
+      parameters:
+        - name: ecosystem
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: package_name
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: "successful vulnerabilities query"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageVulnerabilitiesResponse'
+        '404':
+          description: "version or package not found"
+
+  /v1/packages/{ecosystem}/{package_name}/similar-names:
+    get:
+      summary: "detect typosquatting and similar popular names"
+      description: "finds popular packages in the registry that are highly similar to the input name."
+      operationId: getSimilarNames
+      parameters:
+        - name: ecosystem
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: package_name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: "successful similarity matching check"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimilarNamesResponse'
+
+  /v1/packages/{ecosystem}/{package_name}/recommended-version:
+    get:
+      summary: "recommend a safe release version"
+      description: "recommends the latest stable release version with no known vulnerabilities or deprecation flags."
+      operationId: getRecommendedVersion
+      parameters:
+        - name: ecosystem
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: package_name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: "successful recommended version response"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendedVersionResponse'
+
+  /v1/policies/evaluate:
+    post:
+      summary: "evaluate check results against custom policy"
+      description: "runs policy checks on a previously completed check result response."
+      operationId: evaluateCheckPolicy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyEvaluationRequest'
+      responses:
+        '200':
+          description: "successful policy evaluation"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyEvaluationResponse'
+
+  /v1/sources/status:
+    get:
+      summary: "check upstream status"
+      description: "checks whether external registry APIs and databases (npm, pypi, osv) are responsive."
+      operationId: getSourcesStatus
+      responses:
+        '200':
+          description: "successful status response"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourcesStatusResponse'
+
+  /health:
+    get:
+      summary: "health check"
+      description: "simple service status endpoint."
+      responses:
+        '200':
+          description: "service is healthy"
+
+  /ready:
+    get:
+      summary: "readiness check"
+      description: "verifies backing cache connections and core readiness."
+      responses:
+        '200':
+          description: "service is ready"
+
+components:
+  schemas:
+    DecisionType:
+      type: string
+      enum:
+        - allow
+        - warn
+        - block
+        - unknown
+
+    ReasonSeverity:
+      type: string
+      enum:
+        - critical
+        - high
+        - medium
+        - low
+
+    Reason:
+      type: object
+      required:
+        - code
+        - severity
+        - message
+      properties:
+        code:
+          type: string
+        severity:
+          $ref: '#/components/schemas/ReasonSeverity'
+        message:
+          type: string
+
+    SimilarPackage:
+      type: object
+      required:
+        - name
+        - similarity
+      properties:
+        name:
+          type: string
+        similarity:
+          type: number
+          format: float
+
+    Vulnerability:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+        summary:
+          type: string
+          nullable: true
+        details:
+          type: string
+          nullable: true
+        modified:
+          type: string
+          nullable: true
+        published:
+          type: string
+          nullable: true
+        aliases:
+          type: array
+          items:
+            type: string
+
+    PackageRef:
+      type: object
+      required:
+        - ecosystem
+        - name
+        - exists
+      properties:
+        ecosystem:
+          type: string
+        name:
+          type: string
+        version:
+          type: string
+          nullable: true
+        exists:
+          type: boolean
+
+    DataFreshness:
+      type: object
+      required:
+        - registry_checked_at
+        - vulnerabilities_checked_at
+      properties:
+        registry_checked_at:
+          type: string
+          format: date-time
+        vulnerabilities_checked_at:
+          type: string
+          format: date-time
+
+    Policy:
+      type: object
+      properties:
+        block_known_vulnerabilities:
+          type: boolean
+          default: true
+        block_unapproved_licenses:
+          type: boolean
+          default: true
+        minimum_package_age_days:
+          type: integer
+          default: 30
+        maximum_risk_score:
+          type: integer
+          default: 60
+        approved_licenses:
+          type: array
+          items:
+            type: string
+          nullable: true
+
+    CheckRequest:
+      type: object
+      required:
+        - ecosystem
+        - package
+      properties:
+        ecosystem:
+          type: string
+        package:
+          type: string
+        version:
+          type: string
+          nullable: true
+        policy:
+          $ref: '#/components/schemas/Policy'
+
+    CheckResponse:
+      type: object
+      required:
+        - decision
+        - risk_score
+        - package
+        - reasons
+        - similar_packages
+        - vulnerabilities
+        - recommended_action
+        - data_freshness
+      properties:
+        decision:
+          $ref: '#/components/schemas/DecisionType'
+        risk_score:
+          type: integer
+        package:
+          $ref: '#/components/schemas/PackageRef'
+        reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reason'
+        similar_packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/SimilarPackage'
+        vulnerabilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Vulnerability'
+        recommended_action:
+          type: string
+        data_freshness:
+          $ref: '#/components/schemas/DataFreshness'
+
+    BatchCheckRequest:
+      type: object
+      required:
+        - packages
+      properties:
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckRequest'
+        policy:
+          $ref: '#/components/schemas/Policy'
+
+    BatchCheckResponse:
+      type: object
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckResponse'
+
+    PackageMetadata:
+      type: object
+      required:
+        - name
+        - ecosystem
+      properties:
+        name:
+          type: string
+        ecosystem:
+          type: string
+        latest_version:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        homepage:
+          type: string
+          nullable: true
+        repository_url:
+          type: string
+          nullable: true
+        license:
+          type: string
+          nullable: true
+        author:
+          type: string
+          nullable: true
+        first_published_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_published_at:
+          type: string
+          format: date-time
+          nullable: true
+        deprecated:
+          type: boolean
+          default: false
+
+    VersionInfo:
+      type: object
+      required:
+        - version
+      properties:
+        version:
+          type: string
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        deprecated:
+          type: boolean
+          default: false
+        yanked:
+          type: boolean
+          default: false
+
+    PackageVersionsResponse:
+      type: object
+      required:
+        - package
+        - ecosystem
+        - versions
+      properties:
+        package:
+          type: string
+        ecosystem:
+          type: string
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/VersionInfo'
+
+    PackageVulnerabilitiesResponse:
+      type: object
+      required:
+        - package
+        - ecosystem
+        - version
+        - vulnerabilities
+      properties:
+        package:
+          type: string
+        ecosystem:
+          type: string
+        version:
+          type: string
+        vulnerabilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Vulnerability'
+
+    SimilarNamesResponse:
+      type: object
+      required:
+        - package
+        - ecosystem
+        - similar_packages
+      properties:
+        package:
+          type: string
+        ecosystem:
+          type: string
+        similar_packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/SimilarPackage'
+
+    RecommendedVersionResponse:
+      type: object
+      required:
+        - package
+        - ecosystem
+        - reason
+      properties:
+        package:
+          type: string
+        ecosystem:
+          type: string
+        recommended_version:
+          type: string
+          nullable: true
+        reason:
+          type: string
+
+    TriggeredRule:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+
+    PolicyEvaluationResponse:
+      type: object
+      required:
+        - decision
+        - triggered_rules
+      properties:
+        decision:
+          $ref: '#/components/schemas/DecisionType'
+        triggered_rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/TriggeredRule'
+
+    PolicyEvaluationRequest:
+      type: object
+      required:
+        - check_result
+      properties:
+        check_result:
+          $ref: '#/components/schemas/CheckResponse'
+        policy:
+          $ref: '#/components/schemas/Policy'
+
+    SourcesStatusResponse:
+      type: object
+      required:
+        - status
+        - sources
+      properties:
+        status:
+          type: string
+        sources:
+          type: object
+          additionalProperties:
+            type: string

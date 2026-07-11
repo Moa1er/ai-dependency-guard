@@ -19,8 +19,11 @@ services:
     ports:
       - "8000:8000"
     environment:
-      REDIS_URL: redis://redis:6379/0
-      ENABLE_ORIGIN_PROTECTION: "false"
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      ENABLE_ORIGIN_PROTECTION: ${ENABLE_ORIGIN_PROTECTION:-false}
+      ORIGIN_SECRET: ${ORIGIN_SECRET:-}
+      ORIGIN_HEADER: ${ORIGIN_HEADER:-X-RapidAPI-Proxy-Secret}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
     depends_on:
       redis:
         condition: service_healthy

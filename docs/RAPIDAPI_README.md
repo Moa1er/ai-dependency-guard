@@ -14,7 +14,11 @@ The security checkpoint for third-party dependencies selected by AI coding agent
 ## Supported Ecosystems
 
 - **npm** (Node.js Package Manager)
-- **PyPI** (Python Package Index)
+- **PyPI** (Python Package Index / pip)
+- **cargo** (Rust crates.io)
+- **nuget** (.NET Package Manager)
+- **maven** (Java Build Tool / dependency repository)
+- **go** (Golang Modules)
 
 ---
 
