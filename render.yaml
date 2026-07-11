@@ -1,0 +1,26 @@
+services:
+  # redis service for caching metadata
+  - type: keyvalue
+    name: dependency-preflight-redis
+    plan: free
+    ipAllowList: []
+
+  # dependency preflight web API service
+  - type: web
+    name: dependency-preflight-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: dependency-preflight-redis
+          property: connectionString
+      - key: ENABLE_ORIGIN_PROTECTION
+        value: "true"
+      - key: ORIGIN_SECRET
+        generateValue: true
+      - key: LOG_LEVEL
+        value: INFO

@@ -1,0 +1,6 @@
+api-example/
+.ruff_cache/
+.pytest_cache/
+.env
+.venv
+__pycache__

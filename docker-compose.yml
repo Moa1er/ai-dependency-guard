@@ -1,0 +1,29 @@
+services:
+  # redis service for caching registry metadata and security queries
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  # dependency preflight api service
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      ENABLE_ORIGIN_PROTECTION: "false"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+volumes:
+  redis_data:
