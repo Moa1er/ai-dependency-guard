@@ -2,6 +2,7 @@ services:
   # redis service for caching registry metadata and security queries
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -14,6 +15,7 @@ services:
   # dependency preflight api service
   api:
     build: .
+    restart: unless-stopped
     ports:
       - "8000:8000"
     environment:
