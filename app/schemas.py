@@ -70,15 +70,11 @@ class CheckRequest(BaseModel):
         v = v.strip()
         if not v:
             raise ValueError("package name cannot be empty")
-        if len(v) > 214:
+        if len(v) > 255:
             raise ValueError("package name is too long")
         import re
-        if v.startswith("@"):
-            if not re.match(r"^@[a-zA-Z0-9-_.]+/[a-zA-Z0-9-_.]+$", v):
-                raise ValueError("invalid scoped package name format")
-        else:
-            if not re.match(r"^[a-zA-Z0-9-_.]+$", v):
-                raise ValueError("package name contains invalid characters")
+        if not re.match(r"^[a-zA-Z0-9\-_./@:]+$", v):
+            raise ValueError("package name contains invalid characters")
         if ".." in v:
             raise ValueError("package name cannot contain path traversal")
         return v

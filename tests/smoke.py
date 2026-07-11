@@ -85,11 +85,15 @@ def main():
         ("pypi", "numpy", None),
         ("pypi", "flask", None),
         ("pypi", "fastapi", None),
+        ("cargo", "serde", None),
+        ("nuget", "Newtonsoft.Json", None),
+        ("maven", "junit:junit", None),
+        ("go", "github.com/sirupsen/logrus", None),
     ]
     for eco, pkg, ver in safe_packages:
         code, d = check(client, eco, pkg, ver)
         report(
-            f"{eco}/{pkg} → {d.get('decision')}",
+            f"{eco}/{pkg} -> {d.get('decision')}",
             code == 200 and d.get("decision") == "allow",
             f"risk={d.get('risk_score')}",
         )
@@ -99,14 +103,42 @@ def main():
 
     code, d = check(client, "npm", "express", "4.21.2")
     report(
-        "npm/express@4.21.2 → allow",
+        "npm/express@4.21.2 -> allow",
         code == 200 and d.get("decision") == "allow",
         f"risk={d.get('risk_score')}",
     )
 
     code, d = check(client, "pypi", "requests", "2.34.2")
     report(
-        "pypi/requests@2.34.2 → allow",
+        "pypi/requests@2.34.2 -> allow",
+        code == 200 and d.get("decision") == "allow",
+        f"risk={d.get('risk_score')}",
+    )
+
+    code, d = check(client, "cargo", "serde", "1.0.200")
+    report(
+        "cargo/serde@1.0.200 -> allow",
+        code == 200 and d.get("decision") == "allow",
+        f"risk={d.get('risk_score')}",
+    )
+
+    code, d = check(client, "nuget", "Newtonsoft.Json", "13.0.3")
+    report(
+        "nuget/Newtonsoft.Json@13.0.3 -> allow",
+        code == 200 and d.get("decision") == "allow",
+        f"risk={d.get('risk_score')}",
+    )
+
+    code, d = check(client, "maven", "junit:junit", "4.13.2")
+    report(
+        "maven/junit:junit@4.13.2 -> allow",
+        code == 200 and d.get("decision") == "allow",
+        f"risk={d.get('risk_score')}",
+    )
+
+    code, d = check(client, "go", "github.com/sirupsen/logrus", "v1.9.3")
+    report(
+        "go/logrus@v1.9.3 -> allow",
         code == 200 and d.get("decision") == "allow",
         f"risk={d.get('risk_score')}",
     )
@@ -149,10 +181,10 @@ def main():
     # ── 6. unsupported ecosystems — 400 ──────────────────────
     section("6. unsupported ecosystems — expecting 400")
 
-    for eco in ["cargo", "maven", "nuget", "go", "rubygems", ""]:
+    for eco in ["rubygems", "pip", "invalid", ""]:
         code, d = check(client, eco, "some-pkg")
         report(
-            f"ecosystem='{eco}' → HTTP {code}",
+            f"ecosystem='{eco}' -> HTTP {code}",
             code == 400,
         )
 
@@ -290,11 +322,50 @@ def main():
         f"v={d.get('latest_version')}, license={d.get('license')}",
     )
 
-    r = client.get("/v1/packages/npm/zzzz-does-not-exist")
-    report("nonexistent pkg metadata → 404", r.status_code == 404)
-
     r = client.get("/v1/packages/cargo/serde")
-    report("unsupported ecosystem metadata → 400", r.status_code == 400)
+    d = r.json()
+    report(
+        "cargo/serde metadata has all fields",
+        r.status_code == 200
+        and d.get("name", "").lower() == "serde"
+        and d.get("license") is not None,
+        f"license={d.get('license')}",
+    )
+
+    r = client.get("/v1/packages/nuget/Newtonsoft.Json")
+    d = r.json()
+    report(
+        "nuget/Newtonsoft.Json metadata has all fields",
+        r.status_code == 200
+        and d.get("name", "").lower() == "newtonsoft.json"
+        and d.get("license") is not None,
+        f"license={d.get('license')}",
+    )
+
+    r = client.get("/v1/packages/maven/junit:junit")
+    d = r.json()
+    report(
+        "maven/junit:junit metadata has all fields",
+        r.status_code == 200
+        and d.get("name", "").lower() == "junit:junit"
+        and d.get("license") is not None,
+        f"license={d.get('license')}",
+    )
+
+    r = client.get("/v1/packages/go/github.com/sirupsen/logrus")
+    d = r.json()
+    report(
+        "go/logrus metadata has all fields",
+        r.status_code == 200
+        and d.get("name", "").lower() == "github.com/sirupsen/logrus",
+        f"latest={d.get('latest_version')}",
+    )
+
+    r = client.get("/v1/packages/npm/zzzz-does-not-exist")
+    report("nonexistent pkg metadata -> 404", r.status_code == 404)
+
+    r = client.get("/v1/packages/rubygems/rails")
+    report("unsupported ecosystem metadata -> 400", r.status_code == 400)
 
     # ── 11. versions endpoint ────────────────────────────────
     section("11. versions endpoint")
@@ -317,8 +388,44 @@ def main():
         f"{len(versions)} versions",
     )
 
+    r = client.get("/v1/packages/cargo/serde/versions")
+    d = r.json()
+    versions = d.get("versions", [])
+    report(
+        "cargo/serde has many versions",
+        r.status_code == 200 and len(versions) > 10,
+        f"{len(versions)} versions",
+    )
+
+    r = client.get("/v1/packages/nuget/Newtonsoft.Json/versions")
+    d = r.json()
+    versions = d.get("versions", [])
+    report(
+        "nuget/Newtonsoft.Json has many versions",
+        r.status_code == 200 and len(versions) > 10,
+        f"{len(versions)} versions",
+    )
+
+    r = client.get("/v1/packages/maven/junit:junit/versions")
+    d = r.json()
+    versions = d.get("versions", [])
+    report(
+        "maven/junit:junit has many versions",
+        r.status_code == 200 and len(versions) > 10,
+        f"{len(versions)} versions",
+    )
+
+    r = client.get("/v1/packages/go/github.com/sirupsen/logrus/versions")
+    d = r.json()
+    versions = d.get("versions", [])
+    report(
+        "go/logrus has many versions",
+        r.status_code == 200 and len(versions) > 5,
+        f"{len(versions)} versions",
+    )
+
     r = client.get("/v1/packages/npm/zzzz-does-not-exist/versions")
-    report("nonexistent pkg versions → 404", r.status_code == 404)
+    report("nonexistent pkg versions -> 404", r.status_code == 404)
 
     # ── 12. vulnerabilities endpoint ─────────────────────────
     section("12. vulnerabilities endpoint")

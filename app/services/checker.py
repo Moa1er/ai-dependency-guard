@@ -92,7 +92,14 @@ async def fetch_osv_vulnerabilities(
         return [Vulnerability.model_validate(v) for v in cached]
 
     # map ecosystem name to osv format
-    eco_map = {"npm": "npm", "pypi": "PyPI"}
+    eco_map = {
+        "npm": "npm",
+        "pypi": "PyPI",
+        "cargo": "crates.io",
+        "nuget": "NuGet",
+        "maven": "Maven",
+        "go": "Go",
+    }
     osv_eco = eco_map.get(ecosystem.lower(), ecosystem)
 
     url = "https://api.osv.dev/v1/query"
@@ -364,7 +371,9 @@ class CheckerService:
             approved_set = {
                 "mit", "apache2.0", "bsd3clause", "bsd2clause", "bsd",
                 "isc", "python2.0", "unlicense", "cc01.0", "wtfpl",
-                "0bsd", "zlib", "boost1.0", "bsl1.0"
+                "0bsd", "zlib", "boost1.0", "bsl1.0",
+                "eclipsepubliclicense1.0", "eclipsepubliclicense2.0",
+                "epl1.0", "epl2.0", "epl"
             }
         else:
             approved_set = {clean_lic(lic) for lic in approved}

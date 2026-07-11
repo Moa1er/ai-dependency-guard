@@ -52,20 +52,9 @@ async def check_package_batch(request: BatchCheckRequest) -> BatchCheckResponse:
         return BatchCheckResponse(results=list(results))
 
 
-@router.get("/v1/packages/{ecosystem}/{package_name}", response_model=PackageMetadata)
-async def get_package_metadata(ecosystem: str, package_name: str) -> PackageMetadata:
-    provider = registry.get(ecosystem)
-    if not provider:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"ecosystem '{ecosystem}' is not supported",
-        )
-    async with httpx.AsyncClient(timeout=settings.HTTP_TIMEOUT_SECONDS) as client:
-        return await provider.fetch_metadata(client, package_name)
-
 
 @router.get(
-    "/v1/packages/{ecosystem}/{package_name}/versions",
+    "/v1/packages/{ecosystem}/{package_name:path}/versions",
     response_model=PackageVersionsResponse,
 )
 async def get_package_versions(ecosystem: str, package_name: str) -> PackageVersionsResponse:
@@ -81,7 +70,7 @@ async def get_package_versions(ecosystem: str, package_name: str) -> PackageVers
 
 
 @router.get(
-    "/v1/packages/{ecosystem}/{package_name}/{version}/vulnerabilities",
+    "/v1/packages/{ecosystem}/{package_name:path}/{version}/vulnerabilities",
     response_model=PackageVulnerabilitiesResponse,
 )
 async def get_package_vulnerabilities(
@@ -108,7 +97,7 @@ async def get_package_vulnerabilities(
 
 
 @router.get(
-    "/v1/packages/{ecosystem}/{package_name}/similar-names",
+    "/v1/packages/{ecosystem}/{package_name:path}/similar-names",
     response_model=SimilarNamesResponse,
 )
 async def get_similar_names(ecosystem: str, package_name: str) -> SimilarNamesResponse:
@@ -136,7 +125,7 @@ async def get_similar_names(ecosystem: str, package_name: str) -> SimilarNamesRe
 
 
 @router.get(
-    "/v1/packages/{ecosystem}/{package_name}/recommended-version",
+    "/v1/packages/{ecosystem}/{package_name:path}/recommended-version",
     response_model=RecommendedVersionResponse,
 )
 async def get_recommended_version(ecosystem: str, package_name: str) -> RecommendedVersionResponse:
@@ -176,6 +165,18 @@ async def get_recommended_version(ecosystem: str, package_name: str) -> Recommen
                 recommended_version=None,
                 reason="no release with no known vulnerabilities was found.",
             )
+
+
+@router.get("/v1/packages/{ecosystem}/{package_name:path}", response_model=PackageMetadata)
+async def get_package_metadata(ecosystem: str, package_name: str) -> PackageMetadata:
+    provider = registry.get(ecosystem)
+    if not provider:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"ecosystem '{ecosystem}' is not supported",
+        )
+    async with httpx.AsyncClient(timeout=settings.HTTP_TIMEOUT_SECONDS) as client:
+        return await provider.fetch_metadata(client, package_name)
 
 
 @router.post("/v1/policies/evaluate", response_model=PolicyEvaluationResponse)

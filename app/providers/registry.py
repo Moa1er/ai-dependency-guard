@@ -1,6 +1,10 @@
 from app.providers.base import BaseProvider
 from app.providers.npm import NpmProvider
 from app.providers.pypi import PypiProvider
+from app.providers.cargo import CargoProvider
+from app.providers.nuget import NugetProvider
+from app.providers.maven import MavenProvider
+from app.providers.go import GoProvider
 
 
 class ProviderRegistry:
@@ -23,3 +27,7 @@ class ProviderRegistry:
 registry = ProviderRegistry()
 registry.register(NpmProvider())
 registry.register(PypiProvider())
+registry.register(CargoProvider())
+registry.register(NugetProvider())
+registry.register(MavenProvider())
+registry.register(GoProvider())

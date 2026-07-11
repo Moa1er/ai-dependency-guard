@@ -279,4 +279,22 @@ POPULAR_PACKAGES: dict[str, list[str]] = {
         "automat",
         "werkzeug",
     ],
+    "cargo": [
+        "serde", "tokio", "rand", "clap", "regex", "lazy_static",
+        "libc", "log", "syn", "quote", "serde_json", "anyhow"
+    ],
+    "nuget": [
+        "Newtonsoft.Json", "Microsoft.Extensions.Logging", "System.Text.Json",
+        "EntityFramework", "Dapper", "NUnit", "Moq", "AutoMapper"
+    ],
+    "maven": [
+        "junit:junit", "org.slf4j:slf4j-api", "log4j:log4j",
+        "org.mockito:mockito-core", "com.google.guava:guava",
+        "org.apache.commons:commons-lang3"
+    ],
+    "go": [
+        "github.com/sirupsen/logrus", "github.com/gin-gonic/gin",
+        "github.com/spf13/cobra", "go.uber.org/zap",
+        "github.com/stretchr/testify", "google.golang.org/grpc"
+    ]
 }
